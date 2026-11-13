@@ -93,6 +93,13 @@ class CartController extends ChangeNotifier {
     return DanfePdfBuilder.build(f, protocolo: _lastProtocolo);
   }
 
+  /// Gera o PDF da pré-nota pendente (conferência, ANTES de emitir a NF-e 55).
+  Future<Uint8List?> buildPendingPreviewPdf() async {
+    final f = _pendingFiscal;
+    if (f == null) return null;
+    return DanfePdfBuilder.build(f);
+  }
+
   /// Baixa o PDF do DANFE da NF-e 55 (link do Bling), para abrir/imprimir.
   Future<Uint8List?> fetchDanfePdfFromLink() async {
     final link = _lastDanfeLink;
@@ -181,6 +188,8 @@ class CartController extends ChangeNotifier {
             .toList(),
         valorTotal: totalAmount,
         formaPagamento: paymentMethod,
+        clienteNome: _clienteNome,
+        clienteDoc: _clienteDoc,
       );
     }
     notifyListeners();

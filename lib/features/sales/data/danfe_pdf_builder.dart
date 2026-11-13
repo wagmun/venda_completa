@@ -30,6 +30,10 @@ class DanfePdfBuilder {
               pw.Center(child: pw.Text('COMPROVANTE DE VENDA', style: bold)),
               pw.Center(child: pw.Text('(documento nao fiscal)', style: small)),
               sep(),
+              pw.Text('CLIENTE: ${(f.clienteNome ?? '').trim().isEmpty ? '-' : f.clienteNome}', style: small),
+              if ((f.clienteDoc ?? '').trim().isNotEmpty)
+                pw.Text('CPF/CNPJ: ${f.clienteDoc}', style: small),
+              sep(),
               pw.Row(children: [
                 pw.Expanded(flex: 5, child: pw.Text('DESCRICAO', style: bold)),
                 pw.Expanded(flex: 2, child: pw.Text('QTD', style: bold)),

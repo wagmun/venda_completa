@@ -18,6 +18,8 @@ class FiscalResult {
   final List<DanfeItem> itens;
   final double valorTotal;
   final String formaPagamento;
+  final String? clienteNome; // destinatário da NF-e 55
+  final String? clienteDoc;
 
   FiscalResult({
     required this.serie,
@@ -32,6 +34,8 @@ class FiscalResult {
     required this.itens,
     required this.valorTotal,
     required this.formaPagamento,
+    this.clienteNome,
+    this.clienteDoc,
   });
 
   /// Bloco enviado ao backend junto da venda (gravado em fiscal_invoices).
@@ -68,6 +72,8 @@ class FiscalService {
     required List<DanfeItem> itens,
     required double valorTotal,
     required String formaPagamento,
+    String? clienteNome,
+    String? clienteDoc,
   }) async {
     final cnpj = await storage.getCnpj() ?? '00000000000000';
     final uf = await storage.getUf() ?? 'SP';
@@ -107,6 +113,8 @@ class FiscalService {
       serie: serieNfce,
       numero: numero,
       isContingencia: true,
+      clienteNome: clienteNome,
+      clienteDoc: clienteDoc,
     );
 
     return FiscalResult(
@@ -122,6 +130,8 @@ class FiscalService {
       itens: itens,
       valorTotal: valorTotal,
       formaPagamento: formaPagamento,
+      clienteNome: clienteNome,
+      clienteDoc: clienteDoc,
     );
   }
 

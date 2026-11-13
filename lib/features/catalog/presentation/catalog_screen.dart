@@ -19,12 +19,25 @@ class _CatalogScreenState extends State<CatalogScreen> {
   final _physicalScanner = PhysicalBarcodeScannerListener();
   final FocusNode _focusNode = FocusNode();
 
+  // Lista de clientes (destinatários NF-e 55) para o dropdown de seleção.
+  List<Map<String, dynamic>> _clientes = const [];
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<CatalogController>().loadProducts();
+      _carregarClientes();
     });
+  }
+
+  /// Carrega os contatos REAIS do Bling para o dropdown. Nunca usa dados fake:
+  /// se vier vazio (ex.: sessão offline), o dropdown fica sem clientes.
+  Future<void> _carregarClientes() async {
+    final cart = context.read<CartController>();
+    final r = await cart.fetchCustomers();
+    if (!mounted) return;
+    setState(() => _clientes = r);
   }
 
   @override
@@ -295,19 +308,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
           title: const Text('Catálogo de Produtos'),
           actions: [
             IconButton(
-              icon: const Icon(Icons.refresh),
-              tooltip: 'Atualizar catálogo',
-              onPressed: () async {
-                final messenger = ScaffoldMessenger.of(context);
-                final ok = await catalogController.refreshFromServer();
-                messenger.showSnackBar(SnackBar(
-                  content: Text(ok
-                      ? 'Catálogo atualizado.'
-                      : 'Não foi possível atualizar (sem servidor?).'),
-                ));
-              },
-            ),
-            IconButton(
               icon: const Icon(Icons.qr_code_scanner),
               tooltip: 'Abrir Câmera',
               onPressed: () => _openCameraScanner(context),
@@ -364,59 +364,61 @@ class _CatalogScreenState extends State<CatalogScreen> {
         ),
         body: Column(
           children: [
-            // Barra fixa do cliente (destinatário da NF-e 55). Escolhido uma vez,
-            // vale para as vendas; pode trocar a qualquer momento.
-            Material(
-              color: cartController.hasCustomer
-                  ? Colors.green.withValues(alpha: 0.10)
-                  : Colors.orange.withValues(alpha: 0.12),
-              child: InkWell(
-                onTap: () async {
-                  await showCustomerPicker(context, cartController);
-                  if (context.mounted) setState(() {});
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  child: Row(
-                    children: [
-                      Icon(
-                        cartController.hasCustomer ? Icons.person : Icons.person_off,
-                        size: 20,
-                        color: cartController.hasCustomer ? Colors.green[800] : Colors.orange[800],
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              cartController.hasCustomer ? 'Cliente' : 'Nenhum cliente selecionado',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: cartController.hasCustomer ? Colors.green[900] : Colors.orange[900],
-                              ),
-                            ),
-                            Text(
-                              cartController.hasCustomer
-                                  ? '${cartController.clienteNome}  (${cartController.clienteDoc})'
-                                  : 'Toque para selecionar',
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () async {
-                          await showCustomerPicker(context, cartController);
-                          if (context.mounted) setState(() {});
-                        },
-                        child: Text(cartController.hasCustomer ? 'Trocar' : 'Selecionar'),
-                      ),
-                    ],
+            // Seleção do cliente (destinatário da NF-e 55) via dropdown.
+            // Enquanto nada é escolhido, o campo mostra "Cliente".
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
+              child: Builder(builder: (_) {
+                final selectedDoc =
+                    cartController.hasCustomer ? cartController.clienteDoc : null;
+                final itens = [..._clientes];
+                // Garante que um cliente digitado ("novo") apareça selecionado.
+                if (selectedDoc != null &&
+                    !itens.any((c) => '${c['numero_documento']}' == selectedDoc)) {
+                  itens.insert(0, {
+                    'nome': cartController.clienteNome,
+                    'numero_documento': selectedDoc,
+                  });
+                }
+                return DropdownButtonFormField<String>(
+                  value: selectedDoc,
+                  isExpanded: true,
+                  hint: const Text('Cliente'),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.person_outline),
                   ),
-                ),
-              ),
+                  items: [
+                    ...itens.map((c) => DropdownMenuItem(
+                          value: '${c['numero_documento']}',
+                          child: Text(
+                            '${c['nome']}  (${c['numero_documento']})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        )),
+                    const DropdownMenuItem(
+                      value: '__novo__',
+                      child: Text('+ Novo cliente…'),
+                    ),
+                  ],
+                  onChanged: (v) async {
+                    if (v == null) return;
+                    if (v == '__novo__') {
+                      await showCustomerPicker(context, cartController);
+                      if (mounted) setState(() {});
+                      return;
+                    }
+                    final c = itens
+                        .firstWhere((e) => '${e['numero_documento']}' == v);
+                    cartController.setCustomer(
+                      nome: '${c['nome']}',
+                      doc: '${c['numero_documento']}',
+                    );
+                    setState(() {});
+                  },
+                );
+              }),
             ),
             Padding(
               padding: const EdgeInsets.all(12.0),

@@ -95,6 +95,15 @@ CELULAR / app   ←→   SERVIDOR (Render)   ←→   BLING
 - Teste reproduzível via API: login vendedor → POST /sync/vendas (com product_id UUID real + cliente_cpf_cnpj) → GET /fiscal/status/<order_id>.
 - Testado no emulador: login, catálogo real do Bling, seletor de cliente (contatos reais do Bling), barra de cliente no topo do catálogo — tudo OK.
 
+## 4d. Mudanças 2026-11-13 (login limpo + clientes de teste)
+- **Removido o box "ÁREA DE TESTE"** (empresa×funcionário) da tela de login — era só para teste. Apagado `test_login_picker.dart`. Login agora é só e-mail/senha.
+- **Seletor/dropdown de cliente**: mostra SOMENTE contatos reais do Bling (`/sync/customers`). **Nunca** mostra cliente fake. Se a sessão estiver offline (`token_demo_offline`) o fetch volta vazio e o dropdown fica sem clientes. (Um fallback de clientes de teste chegou a ser adicionado e foi REMOVIDO — regra: nunca exibir cliente simulado.)
+- **Botão "Imprimir" na tela de conferência** ("Conferir venda antes de emitir NF-e 55"): restaurado. Gera o PDF da pré-nota pendente para conferir ANTES de emitir. (Antes só existia na tela pós-venda.)
+- **AppBar do catálogo: removido o botão "refresh"** — o catálogo recarrega sozinho ao voltar do carrinho após a venda (`loadProducts()`). (Método `refreshFromServer` segue no controller, sem botão.)
+- **Seleção de cliente virou dropdown** no topo do catálogo: mostra "Cliente" até escolher; lista SÓ contatos reais do Bling e opção "+ Novo cliente…" (abre o seletor com digitação). Substituiu a barra que abria o diálogo ao toque.
+- **Cliente no documento**: o destinatário escolhido agora entra na pré-nota (texto da conferência) e no PDF do comprovante (bloco `CLIENTE` + `CPF/CNPJ`). Antes não era passado ao `montarPrevia`.
+- **Botões de PDF não prendem mais o usuário**: Imprimir (pré-nota/comprovante), DANFE NF-e 55 e Boleto agora abrem um menu **Compartilhar/Salvar PDF** (funciona no emulador, sempre volta) **ou Imprimir** (diálogo do sistema). Antes abriam direto o diálogo do sistema e, sem impressora acessível (emulador fora da rede), o usuário ficava preso.
+
 ## 5. Procedimento — publicar o servidor (Render)
 
 1. Abrir `https://dashboard.render.com` e logar.

@@ -66,6 +66,7 @@ Future<void> showCustomerPicker(
           corpo = const Padding(
               padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
         } else {
+          // Apenas contatos REAIS do Bling. Nunca mostra cliente fake.
           final lista = clientes ?? const [];
           corpo = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [

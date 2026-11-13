@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
@@ -284,8 +286,9 @@ class CartScreen extends StatelessWidget {
               onPressed: () async {
                 final messenger = ScaffoldMessenger.of(context);
                 final pdf = await controller.buildLastDanfePdf();
+                if (!context.mounted) return;
                 if (pdf != null) {
-                  await Printing.layoutPdf(onLayout: (_) async => pdf, name: 'Comprovante');
+                  await _imprimirOuCompartilhar(context, pdf, 'Comprovante');
                 } else {
                   messenger.showSnackBar(const SnackBar(
                       content: Text('Nada para imprimir.')));
@@ -299,8 +302,9 @@ class CartScreen extends StatelessWidget {
                 onPressed: () async {
                   final messenger = ScaffoldMessenger.of(context);
                   final pdf = await controller.fetchDanfePdfFromLink();
+                  if (!context.mounted) return;
                   if (pdf != null) {
-                    await Printing.layoutPdf(onLayout: (_) async => pdf, name: 'DANFE NF-e 55');
+                    await _imprimirOuCompartilhar(context, pdf, 'DANFE NF-e 55');
                   } else {
                     messenger.showSnackBar(const SnackBar(
                         content: Text('Não foi possível baixar o DANFE agora.')));
@@ -314,8 +318,9 @@ class CartScreen extends StatelessWidget {
                 onPressed: () async {
                   final messenger = ScaffoldMessenger.of(context);
                   final pdf = await controller.fetchBoletoPdf();
+                  if (!context.mounted) return;
                   if (pdf != null) {
-                    await Printing.layoutPdf(onLayout: (_) async => pdf, name: 'Boleto');
+                    await _imprimirOuCompartilhar(context, pdf, 'Boleto');
                   } else {
                     messenger.showSnackBar(const SnackBar(
                         content: Text('Não foi possível abrir o boleto agora.')));
@@ -426,6 +431,40 @@ class CartScreen extends StatelessWidget {
 
   /// Portão de confirmação: mostra a nota ANTES de efetivar. "Cancelar" aborta
   /// sem baixar estoque nem consumir número fiscal; "Confirmar" efetiva + imprime.
+  /// Oferece Compartilhar/Salvar (funciona sempre, até no emulador) OU Imprimir
+  /// (abre o diálogo do sistema). Evita prender o usuário quando não há impressora.
+  Future<void> _imprimirOuCompartilhar(
+      BuildContext context, Uint8List pdf, String nome) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.share),
+              title: const Text('Compartilhar / Salvar PDF'),
+              subtitle: const Text('WhatsApp, e-mail, Arquivos…'),
+              onTap: () async {
+                Navigator.pop(sheetCtx);
+                await Printing.sharePdf(bytes: pdf, filename: '$nome.pdf');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.print),
+              title: const Text('Imprimir'),
+              subtitle: const Text('Envia para uma impressora da rede'),
+              onTap: () async {
+                Navigator.pop(sheetCtx);
+                await Printing.layoutPdf(onLayout: (_) async => pdf, name: nome);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showDanfePreview(BuildContext context) {
     final controller = context.read<CartController>();
     final fiscal = controller.pendingFiscal;
@@ -458,6 +497,21 @@ class CartScreen extends StatelessWidget {
                 Navigator.pop(previewContext);
               },
               child: const Text('Cancelar'),
+            ),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.print),
+              label: const Text('Imprimir'),
+              onPressed: () async {
+                final pdf = await controller.buildPendingPreviewPdf();
+                if (!previewContext.mounted) return;
+                if (pdf == null) {
+                  ScaffoldMessenger.of(previewContext).showSnackBar(
+                      const SnackBar(content: Text('Nada para imprimir.')));
+                  return;
+                }
+                await _imprimirOuCompartilhar(
+                    previewContext, pdf, 'Pré-nota');
+              },
             ),
             ElevatedButton.icon(
               icon: const Icon(Icons.check),

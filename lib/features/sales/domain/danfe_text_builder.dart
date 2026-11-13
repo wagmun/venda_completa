@@ -14,6 +14,8 @@ class DanfeTextBuilder {
     required int numero,
     required bool isContingencia,
     String? protocolo,
+    String? clienteNome,
+    String? clienteDoc,
   }) {
     const sep = '--------------------------------';
     final b = StringBuffer();
@@ -22,6 +24,11 @@ class DanfeTextBuilder {
     b.writeln(sep);
     b.writeln('COMPROVANTE DE VENDA');
     b.writeln('(documento nao fiscal)');
+    b.writeln(sep);
+    b.writeln('CLIENTE: ${(clienteNome ?? '').trim().isEmpty ? '-' : clienteNome}');
+    if ((clienteDoc ?? '').trim().isNotEmpty) {
+      b.writeln('CPF/CNPJ: $clienteDoc');
+    }
     b.writeln(sep);
     b.writeln('ITEM DESCRICAO           QTD   VL TOT');
     for (var i = 0; i < itens.length; i++) {
