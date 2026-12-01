@@ -4,7 +4,7 @@
 > deve **ler este arquivo antes de orientar** e **atualizá-lo + commitar após qualquer
 > mudança**. Não confie em memória — confie neste arquivo e na aba **Status** do painel.
 
-Última atualização: 2026-11-12
+Última atualização: 2026-12-01
 
 ---
 
@@ -103,6 +103,19 @@ CELULAR / app   ←→   SERVIDOR (Render)   ←→   BLING
 - **Seleção de cliente virou dropdown** no topo do catálogo: mostra "Cliente" até escolher; lista SÓ contatos reais do Bling e opção "+ Novo cliente…" (abre o seletor com digitação). Substituiu a barra que abria o diálogo ao toque.
 - **Cliente no documento**: o destinatário escolhido agora entra na pré-nota (texto da conferência) e no PDF do comprovante (bloco `CLIENTE` + `CPF/CNPJ`). Antes não era passado ao `montarPrevia`.
 - **Botões de PDF não prendem mais o usuário**: Imprimir (pré-nota/comprovante), DANFE NF-e 55 e Boleto agora abrem um menu **Compartilhar/Salvar PDF** (funciona no emulador, sempre volta) **ou Imprimir** (diálogo do sistema). Antes abriam direto o diálogo do sistema e, sem impressora acessível (emulador fora da rede), o usuário ficava preso.
+
+## 4e. Mudanças 2026-12-01 (Supabase pausou; servidor restaurado; bump macOS)
+- **MODO DE FALHA NOVO — Supabase pausa sozinho (plano free).** Depois de ~dias sem uso, o Supabase free **pausa o projeto**. Sintomas vistos hoje (após 18 dias parado desde 13/nov):
+  - `/health` e `/version` → **HTTP 000 / timeout** (servidor não responde).
+  - Página do Render fica eterna em **"WELCOME TO RENDER / APPLICATION LOADING"**.
+  - Logs do Render (aba Logs): **`XX000: (ENOTFOUND) tenant/user postgres.<ref> not found`** em `db.dart:20 Db.open` → **`Exited with status 255`** reiniciando em loop.
+  - **NÃO é bug do app/Render.** É o **banco pausado**.
+  - **Correção:** Supabase (`supabase.com/dashboard`) → projeto **ref `yywyyejkapzysrlnaysu`** (nome na org "wagmur's Org"; CUIDADO: não confundir com o projeto `contrato_claro`, que é de OUTRO sistema) → **Restore project** → aguardar sair de "Coming up"/"Paused" e ficar **Active** (1–5 min). O Render reconecta sozinho (estava em loop de restart).
+- **Estado em 2026-12-01 (conferido):** servidor **Healthy** (`/health` = `{"status":"ok"}`), versão no ar **`2026-11-13.2-dataoperacao`** (= HEAD; `a72db41` só mexeu no app, não no server — não precisa republicar).
+- **APK:** `~/Desktop/VendaCompleta.apk` (35 MB, 13/nov 16:48) — build ~2 min APÓS o último commit `a72db41`, então **inclui** login limpo + dropdown de cliente.
+- **macOS (dev):** deployment target subido **10.14 → 10.15** (`macos/Podfile` + 3x `MACOSX_DEPLOYMENT_TARGET` no `project.pbxproj`) porque `print_bluetooth_thermal` exige ≥10.15; `pod install` OK.
+- **RISCO ABERTO:** o Supabase free **vai pausar de novo** se ficar ~1 semana sem acesso. Antes de depender do app em produção/teste prolongado do cliente: manter acesso frequente (um "ping" periódico ao `/health`) ou subir de plano. Pendente decidir.
+- **Papéis (reforço, causa de confusão hoje):** o **cliente NÃO usa o painel `/admin`**. Isso é só da Aion (você). O cliente recebe só: (1) o **link de autorização do Bling**, (2) o **APK**, (3) o **login de vendedor** (pro app). Ver §7.
 
 ## 5. Procedimento — publicar o servidor (Render)
 
