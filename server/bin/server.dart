@@ -13,7 +13,7 @@ import 'package:venda_completa_server/bling_service.dart';
 
 /// Versão publicada do servidor. BUMP a cada deploy relevante — a aba "Status"
 /// do painel mostra este valor, então dá pra ver na hora se o deploy subiu.
-const String kServerVersion = '2026-11-13.2-dataoperacao';
+const String kServerVersion = '2026-12-01.1-keepalive';
 
 final BlingService _bling = BlingService();
 
@@ -1440,6 +1440,12 @@ Future<void> main() async {
     ..get('/', _homePage)
     ..get('/health', (Request req) => _json(200, {'status': 'ok'}))
     ..get('/version', (Request req) => _json(200, {'version': kServerVersion}))
+    // Keep-alive: toca o banco (SELECT 1) pra impedir o Supabase free de pausar
+    // por inatividade. Chamado por um GitHub Action agendado. Sem auth de propósito.
+    ..get('/keepalive', (Request req) async {
+      await Db.query('SELECT 1');
+      return _json(200, {'db': 'ok'});
+    })
     ..get('/admin/status', _adminStatus)
     ..get('/debug/bling-empresa/<tenantId>', _debugBlingEmpresa)
     ..post('/auth/login', _login)
