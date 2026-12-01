@@ -115,7 +115,7 @@ CELULAR / app   ←→   SERVIDOR (Render)   ←→   BLING
 - **APK:** `~/Desktop/VendaCompleta.apk` (35 MB, 13/nov 16:48) — build ~2 min APÓS o último commit `a72db41`, então **inclui** login limpo + dropdown de cliente.
 - **macOS (dev):** deployment target subido **10.14 → 10.15** (`macos/Podfile` + 3x `MACOSX_DEPLOYMENT_TARGET` no `project.pbxproj`) porque `print_bluetooth_thermal` exige ≥10.15; `pod install` OK.
 - **RISCO ABERTO:** o Supabase free **vai pausar de novo** se ficar ~1 semana sem acesso. Antes de depender do app em produção/teste prolongado do cliente: manter acesso frequente (um "ping" periódico ao `/health`) ou subir de plano. Pendente decidir.
-- **Papéis (reforço, causa de confusão hoje):** o **cliente NÃO usa o painel `/admin`**. Isso é só da Aion (você). O cliente recebe só: (1) o **link de autorização do Bling**, (2) o **APK**, (3) o **login de vendedor** (pro app). Ver §7.
+- **Papéis (MODELO A, confirmado — ver §7 reescrito):** a Aion só **provisiona a empresa e entrega** o login de admin + o APK. **O CLIENTE usa o painel `/admin`** (com o login de admin dele) pra conectar o Bling, sincronizar, **criar os próprios vendedores** e config fiscal. (Uma versão anterior desta nota dizia "cliente não usa painel" — ERRADO, corrigido.)
 
 ## 5. Procedimento — publicar o servidor (Render)
 
@@ -143,31 +143,27 @@ Resposta `201` = criada. `409` = já existe. Anotar o login no item 3 deste arqu
 
 ## 7. Procedimento — rodar um teste (1 ação por linha)
 
-### PAPÉIS (definição fixa — não inverter)
-- **Aion = o DESENVOLVEDOR (você).** Dona do app. Faz TODO o trabalho de configuração.
-- **cliente = a empresa que COMPRA e USA o app** (ex.: R A Sanches). Dona do Bling/estoque/vendas dela.
-- **Arquitetura DECIDIDA (não reabrir): multi-tenant — cada cliente é uma EMPRESA SEPARADA** no sistema (tenant próprio). O Bling do cliente conecta na pasta DELE, não na Aion.
-
-### REGRA DE OURO DO LINK / LOGIN (a causa de confusão — fixar)
-- O painel mostra/mexe na empresa **de quem está logado**. Quem opera é sempre a Aion (você); o **login** só diz **em qual pasta** você está.
-- O botão **"Copiar link para o cliente"** CARIMBA no link o `state` = tenant **de quem está logado**. Portanto, para conectar o Bling do cliente NA PASTA DO CLIENTE, **gere o link logado como o admin DO CLIENTE** (ex.: admin@rasanches.com), nunca como Aion.
-- Para configurar/acompanhar um cliente (Status, Bling, Sincronizar, Vendedores, Fiscal), **entre no painel como o admin DAQUELE cliente**. Continua sendo você operando — só na pasta certa.
-- ERRO JÁ COMETIDO: gerar o link logado como Aion → `state` da Aion → Bling do cliente cairia na Aion. Não repetir.
+### PAPÉIS (definição fixa — MODELO A, confirmado 2026-12-01)
+- **Aion = o FORNECEDOR do app (você).** Dona do software. **NÃO tem vendedores. NÃO opera o dia a dia.** Sua única ação por cliente: **criar a empresa dele (provisionar) e entregar o acesso.**
+- **cliente = a empresa que COMPRA e USA o app** (ex.: R A Sanches). **Dona do Bling, do estoque, dos VENDEDORES e das vendas dela.** É o cliente quem, no painel (logado como admin DELE), conecta o Bling, sincroniza produtos, **cria os próprios vendedores** e faz a config fiscal.
+- **Arquitetura DECIDIDA (não reabrir): multi-tenant — cada cliente é uma EMPRESA SEPARADA** no sistema (tenant próprio). O Bling do cliente conecta na pasta DELE.
+- **O cliente USA o painel `/admin`** — com o **login de admin** da empresa dele (`admin@empresa.com` + senha), que a Aion cria no provision e entrega. (Correção de um erro anterior do RUNBOOK, que dizia "Aion faz tudo" / "cliente não usa painel" — ERRADO.)
+- Base no código: todo `/admin/*` exige `role=='admin'` (`server.dart:624`). Criar vendedor = `POST /admin/sellers` (`server.dart:1461`). Quem tem o login de admin da empresa faz tudo isso — e esse login fica **com o cliente**.
 
 Ordem importa: **sincronizar estoque vem logo após conectar o Bling**; **config fiscal fica antes da 1ª venda**.
 
-> Abaixo, todos os passos são executados por **você (Aion)**, mas **logado como o admin do cliente**.
+**[Aion] faz só isto (uma vez por cliente):**
+1. Criar a empresa do cliente — página `/novo-cliente` (sem terminal) ou `/provision` (§6) → gera o **login de admin** (`admin@empresa.com` + senha).
+2. **Entregar ao cliente**: o login de admin + o **APK** (`VendaCompleta.apk`).
 
-1. Cadastrar o cliente (página `/novo-cliente` ou provision) → anotar login do painel dele.
-2. Entrar no painel como **admin do cliente** → aba **Status** confirma empresa/CNPJ do cliente.
-3. Aba **Bling** → **Copiar link para o cliente** (link já com o `state` do cliente) → enviar ao cliente.
-4. Cliente, na tela do Bling, loga (CNPJ **ou** e-mail) e **Autoriza**.
-5. Confirmar "conectado" (aba Bling ou Status) — ainda logado como o cliente.
-6. **Sincronizar estoque agora** → puxa os produtos do Bling do cliente.
-7. Aba **Vendedores** → criar o login do vendedor (login do app).
-8. **Configuração fiscal** → **Carregar do Bling** → natureza de operação de venda + forma de pagamento do boleto → **Salvar**.
-8. [cliente] Instalar o APK no celular; parear a impressora Bluetooth.
-9. [cliente] App → entrar como vendedor → vender → NF-e 55 + boleto → "Abrir DANFE" / imprimir "Comprovante".
+**[cliente] faz o resto (no painel `/admin`, logado como admin dele):**
+3. Entrar no painel com o login de admin → aba **Status** confere empresa/CNPJ.
+4. Aba **Bling** → conectar/autorizar o Bling dele (loga no Bling com CNPJ **ou** e-mail e **Autoriza**).
+5. **Sincronizar estoque** → puxa os produtos do Bling dele.
+6. Aba **Vendedores** → **criar os logins dos vendedores dele** (é o que os vendedores digitam no app).
+7. **Config fiscal** → **Carregar do Bling** → natureza de operação de venda + forma de pagamento do boleto → **Salvar**.
+8. Instalar o **APK** nos celulares dos vendedores; parear a impressora Bluetooth.
+9. App → vendedor entra → vende → NF-e 55 + boleto → "Abrir DANFE" / imprimir "Comprovante".
 
 Entre cada passo, conferir na aba **Status** se o estado mudou como esperado.
 
